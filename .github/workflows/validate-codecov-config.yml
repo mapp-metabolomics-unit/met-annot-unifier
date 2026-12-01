@@ -6,10 +6,16 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   validate-codecov-config:
     runs-on: ubuntu-22.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Validate codecov configuration
-        run: curl -sSL --fail-with-body --data-binary @codecov.yaml https://codecov.io/validate
+        run: curl --max-time 30 -sSL --fail-with-body --data-binary @codecov.yaml https://codecov.io/validate

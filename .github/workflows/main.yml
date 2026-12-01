@@ -6,13 +6,20 @@ on:
       - main
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/cache@v4
         with:
@@ -27,6 +34,7 @@ jobs:
 
   tests-and-type-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
@@ -37,6 +45,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
@@ -49,16 +59,59 @@ jobs:
       - name: Check typing
         run: uv run mypy
 
+      - name: Save coverage report
+        if: matrix.python-version == '3.11' && github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: error
 
-      - name: Upload coverage reports to Codecov with GitHub Action on Python 3.11
-        uses: codecov/codecov-action@v4
-        if: ${{ matrix.python-version == '3.11' }}
+      - name: Test installed wheel and bundled configuration
+        if: matrix.python-version == '3.12'
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv export --locked --no-dev --no-emit-project --no-hashes > "$RUNNER_TEMP/constraints.txt"
+          cd "$RUNNER_TEMP"
+          uv venv wheel-env
+          uv pip install --python wheel-env/bin/python --constraint constraints.txt dist/*.whl
+          fixtures="$GITHUB_WORKSPACE/tests/data"
+          wheel-env/bin/met-annot-unifier-cli align-horizontally \
+            --gnps-file "$fixtures/gnps_output_example_sub.tsv" \
+            --sirius-file "$fixtures/sirius_output_example_sub.tsv" --output aligned.tsv
+          wheel-env/bin/met-annot-unifier-cli prune-table --input-file aligned.tsv --list-columns test --output pruned.tsv
+          grep -Fx $'CCMSLIB00006679518\tC1=CC=C2C(=C1)C(=CN2)CC(C(=O)O)N' pruned.tsv
+
+  coverage:
+    if: github.event_name != 'release'
+    needs: tests-and-type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+      - uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        with:
+          use_oidc: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          files: ./coverage.xml
+          disable_search: true
+          fail_ci_if_error: true
 
   check-docs:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
