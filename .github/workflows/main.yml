@@ -59,12 +59,13 @@ jobs:
       - name: Check typing
         run: uv run mypy
 
-      - name: Upload coverage to Codecov
+      - name: Save coverage report
         if: matrix.python-version == '3.11' && github.event_name != 'release'
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: actions/upload-artifact@v4
         with:
-          files: ./coverage.xml
-          disable_search: true
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: error
 
       - name: Test installed wheel and bundled configuration
         if: matrix.python-version == '3.12'
@@ -80,6 +81,28 @@ jobs:
             --sirius-file "$fixtures/sirius_output_example_sub.tsv" --output aligned.tsv
           wheel-env/bin/met-annot-unifier-cli prune-table --input-file aligned.tsv --list-columns test --output pruned.tsv
           grep -Fx $'CCMSLIB00006679518\tC1=CC=C2C(=C1)C(=CN2)CC(C(=O)O)N' pruned.tsv
+
+  coverage:
+    if: github.event_name != 'release'
+    needs: tests-and-type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+      - uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        with:
+          use_oidc: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          files: ./coverage.xml
+          disable_search: true
+          fail_ci_if_error: true
 
   check-docs:
     runs-on: ubuntu-latest

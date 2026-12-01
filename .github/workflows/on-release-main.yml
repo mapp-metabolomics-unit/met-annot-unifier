@@ -10,6 +10,9 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/main.yml
+    permissions:
+      contents: read
+      id-token: write
 
   build:
     needs: ci

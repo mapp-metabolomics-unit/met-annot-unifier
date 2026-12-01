@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
@@ -104,6 +105,21 @@ def test_cli_align_horizontally(tmp_path):
     # assert 'Error message for invalid file' in result_invalid.output
 
     # Additional tests for other command line arguments or error cases
+
+
+def test_horizontal_output_joins_canopus_and_network_annotations(tmp_path):
+    canopus = tmp_path / "canopus.tsv"
+    canopus.write_text("mappingFeatureId\tNPC#class\nsample_58\tTryptamines\n")
+    network = tmp_path / "network.tsv"
+    network.write_text("cluster index\tcomponentindex\n58\t42\n")
+    with pd.option_context("display.max_columns", None):
+        result = CliRunner().invoke(
+            cli, ["align-horizontally", "--canopus-file", str(canopus), "--gnps-mn-file", str(network)]
+        )
+    assert result.exit_code == 0, result.exception
+    assert "gnps_mn_componentindex" in result.output
+    assert "Tryptamines" in result.output
+    assert "42" in result.output
 
 
 @pytest.mark.parametrize("command", ["align-vertically", "align-horizontally"])
