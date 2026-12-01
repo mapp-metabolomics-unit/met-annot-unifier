@@ -4,60 +4,106 @@ on:
   release:
     types: [published]
 
-jobs:
+permissions:
+  contents: read
 
-  set-version:
+jobs:
+  ci:
+    uses: ./.github/workflows/main.yml
+
+  build:
+    needs: ci
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RELEASE_VERSION: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Export tag
-        id: vars
-        run: echo tag=${GITHUB_REF#refs/*/} >> $GITHUB_OUTPUT
-        if: ${{ github.event_name == 'release' }}
-
-      - name: Update project version
-        run: |
-          sed -i "s/^version = \".*\"/version = \"$RELEASE_VERSION\"/" pyproject.toml
-        env:
-          RELEASE_VERSION: ${{ steps.vars.outputs.tag }}
-        if: ${{ github.event_name == 'release' }}
-
-      - name: Upload updated pyproject.toml
-        uses: actions/upload-artifact@v4
         with:
-          name: pyproject-toml
-          path: pyproject.toml
-
-  publish:
-    runs-on: ubuntu-latest
-    needs: [set-version]
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
+          persist-credentials: false
 
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
 
-      - name: Download updated pyproject.toml
-        uses: actions/download-artifact@v4
+      - name: Set project version from release tag
+        run: |
+          if [[ ! $RELEASE_VERSION =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]]; then
+            echo "Expected a numeric release tag such as 0.1.1" >&2
+            exit 1
+          fi
+          sed -i "/^\[project\]$/,/^\[/s/^version = \".*\"$/version = \"$RELEASE_VERSION\"/" pyproject.toml
+
+      - name: Build release distributions
+        run: uv build --out-dir "$RUNNER_TEMP/distributions"
+
+      - name: Check distribution versions against release tag
+        working-directory: ${{ runner.temp }}/distributions
+        run: |
+          python - <<'PY'
+          import os
+          import tarfile
+          import zipfile
+          from email.parser import BytesHeaderParser
+          from pathlib import Path
+
+          version = os.environ["RELEASE_VERSION"]
+          stem = f"met_annot_unifier-{version}"
+          source, = Path.cwd().glob("*.tar.gz")
+          wheel, = Path.cwd().glob("*.whl")
+          with tarfile.open(source) as archive:
+              source_metadata = archive.extractfile(f"{stem}/PKG-INFO").read()
+          with zipfile.ZipFile(wheel) as archive:
+              wheel_metadata = archive.read(f"{stem}.dist-info/METADATA")
+          for path, metadata in ((source, source_metadata), (wheel, wheel_metadata)):
+              actual = BytesHeaderParser().parsebytes(metadata)["Version"]
+              if actual != version:
+                  raise SystemExit(f"{path.name} declares version {actual!r}, expected {version!r}")
+          PY
+
+      - name: Run the CLI from the release wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          uv venv wheel-install
+          uv pip install --python wheel-install/bin/python distributions/*.whl
+          wheel-install/bin/met-annot-unifier-cli --help
+
+      - name: Upload tested distributions
+        uses: actions/upload-artifact@v4
         with:
-          name: pyproject-toml
+          name: release-distributions
+          path: |
+            ${{ runner.temp }}/distributions/*.whl
+            ${{ runner.temp }}/distributions/*.tar.gz
+          if-no-files-found: error
 
-      - name: Build package
-        run: uv build
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-distributions
+          path: dist
 
-      - name: Publish package
-        run: uv publish
-        env:
-          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
+      - name: Publish tested distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+        with:
+          password: ${{ secrets.PYPI_TOKEN }}
+          attestations: false
 
   deploy-docs:
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env

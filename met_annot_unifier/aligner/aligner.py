@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from functools import reduce
 from typing import Optional
 
@@ -26,6 +27,8 @@ def align_data_vertically(
     gnps_file: Optional[str] = None,
     isdb_file: Optional[str] = None,
     sirius_file: Optional[str] = None,
+    *,
+    _source_processed: Callable[[], None] = lambda: None,
 ) -> pd.DataFrame:
     """
     Aligns and merges data from GNPS, Sirius, and ISDB datasets optionally. Files can be provided for any subset of these datasets.
@@ -53,14 +56,17 @@ def align_data_vertically(
     if gnps_file:
         gnps_data = process_gnps_data(gnps_file)
         data_frames.append(gnps_data)
+        _source_processed()
 
     if isdb_file:
         isdb_data = process_isdb_data(isdb_file)
         data_frames.append(isdb_data)
+        _source_processed()
 
     if sirius_file:
         sirius_data = process_sirius_data(sirius_file)
         data_frames.append(sirius_data)
+        _source_processed()
 
     # Ensure that at least one data frame has been loaded
     if not data_frames:
@@ -116,6 +122,8 @@ def align_data_horizontally(
     gnps_mn_file: Optional[str] = None,
     isdb_file: Optional[str] = None,
     sirius_file: Optional[str] = None,
+    *,
+    _source_processed: Callable[[], None] = lambda: None,
 ) -> pd.DataFrame:
     """
     Aligns and merges data from GNPS, Sirius, ISDB  and CANOPUS datasets, if provided. This function merges the data horizontally,
@@ -145,6 +153,7 @@ def align_data_horizontally(
         canopus_data = extract_feature_id(canopus_data, "canopus_feature_id")
         canopus_data = standardize_column_names(canopus_data, "canopus_feature_id", "feature_id")
         data_frames.append(canopus_data)
+        _source_processed()
 
     if gnps_file:
         gnps_data = pd.read_csv(gnps_file, sep="\t")
@@ -159,6 +168,7 @@ def align_data_horizontally(
         gnps_data = standardize_column_names(gnps_data, "gnps_npclassifier_class", "gnps_npc_class")
         gnps_data = standardize_column_names(gnps_data, "gnps_feature_id", "feature_id")
         data_frames.append(gnps_data)
+        _source_processed()
 
     if isdb_file:
         isdb_data = pd.read_csv(isdb_file, sep="\t")
@@ -178,6 +188,7 @@ def align_data_horizontally(
         )
         isdb_data = standardize_column_names(isdb_data, "isdb_feature_id", "feature_id")
         data_frames.append(isdb_data)
+        _source_processed()
 
     if sirius_file:
         # Read and process Sirius data
@@ -189,6 +200,7 @@ def align_data_horizontally(
         sirius_data = extract_feature_id(sirius_data, "sirius_feature_id")
         sirius_data = standardize_column_names(sirius_data, "sirius_feature_id", "feature_id")
         data_frames.append(sirius_data)
+        _source_processed()
 
     if not data_frames:
         raise DataFileError()
@@ -215,6 +227,7 @@ def align_data_horizontally(
         gnps_mn_data = prefix_columns(gnps_mn_data, "gnps_mn_", exclude_columns=[])
         gnps_mn_data = standardize_column_names(gnps_mn_data, "gnps_mn_feature_id", "feature_id")
         merged_data = pd.merge(merged_data, gnps_mn_data, on="feature_id", how="outer")
+        _source_processed()
 
     # Select columns
 

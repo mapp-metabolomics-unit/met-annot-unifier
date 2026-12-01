@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Optional
 
 import click
@@ -9,9 +10,23 @@ from met_annot_unifier.aligner.utils import load_configuration, table_pruner
 
 @click.group()
 def cli() -> None:
-    """Description for your CLI tool."""
-    print("CLI is running")
-    pass
+    """Unify and prune metabolite annotation tables."""
+
+
+def _unify(align: Callable[..., pd.DataFrame], output: Optional[str], **sources: Optional[str]) -> None:
+    steps = sum(bool(path) for path in sources.values()) + 1
+    with click.progressbar(
+        range(steps), label="Unifying annotations", file=click.get_text_stream("stderr"), show_eta=False
+    ) as progress:
+        aligned_data = align(**sources, _source_processed=lambda: progress.update(1))
+        if output:
+            aligned_data.to_csv(output, index=False, sep="\t")
+        progress.update(1)
+
+    if output:
+        click.echo(f"Aligned data saved to {output}")
+    else:
+        click.echo(aligned_data)
 
 
 @cli.command()
@@ -31,13 +46,7 @@ def align_vertically(gnps_file: str, sirius_file: str, isdb_file: str, output: O
     Returns:
         A dataframe with the aligned data (if the output option is used, the dataframe is saved to a file)
     """
-    aligned_data = align_data_vertically(gnps_file=gnps_file, isdb_file=isdb_file, sirius_file=sirius_file)
-
-    if output:
-        aligned_data.to_csv(output, index=False, sep="\t")
-        click.echo(f"Aligned data saved to {output}")
-    else:
-        click.echo(aligned_data)
+    _unify(align_data_vertically, output, gnps_file=gnps_file, isdb_file=isdb_file, sirius_file=sirius_file)
 
 
 @cli.command()
@@ -68,19 +77,15 @@ def align_horizontally(
     Returns:
         A dataframe with the aligned data (if the output option is used, the dataframe is saved to a file)
     """
-    aligned_data = align_data_horizontally(
+    _unify(
+        align_data_horizontally,
+        output,
         canopus_file=canopus_file,
         gnps_file=gnps_file,
         gnps_mn_file=gnps_mn_file,
         isdb_file=isdb_file,
         sirius_file=sirius_file,
     )
-
-    if output:
-        aligned_data.to_csv(output, index=False, sep="\t")
-        click.echo(f"Aligned data saved to {output}")
-    else:
-        click.echo(aligned_data)
 
 
 # Here we call utils.table_pruner which take a df and a list of columns to remove.

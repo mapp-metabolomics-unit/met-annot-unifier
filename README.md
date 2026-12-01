@@ -19,6 +19,14 @@ GNPS results produced in offline mode are supported: when `InChIKey-Planar` is m
 pip install met-annot-unifier
 ```
 
+## Unification
+
+```bash
+met-annot-unifier-cli align-horizontally --gnps-file tests/data/gnps_output_example_sub.tsv --output aligned.tsv
+```
+
+Both `align-horizontally` and `align-vertically` show progress on the terminal's standard error stream. Each input counts as one step. The last step finishes the merged table and writes it when `--output` is given.
+
 
 ---
 

@@ -127,48 +127,14 @@ Before you submit a pull request, check that it meets these guidelines:
 
 # Release a New Version
 
-Releases are published from `main`. As of writing, the latest tag is `0.1.0`;
-choose a new, unused version (for example, `0.1.1`). A GitHub release triggers
-`.github/workflows/on-release-main.yml`, which builds and uploads the package
-to PyPI using the `PYPI_TOKEN` GitHub Actions secret. You need push access and
-the GitHub CLI (`gh`) authenticated, or you can publish the release in the
-GitHub web interface instead.
+Publish a GitHub release from a reviewed commit on `main`. Choose an unused `MAJOR.MINOR.PATCH` tag without a `v` prefix. The package build takes its version from that tag.
 
-1. After merging the changes to `main`, update your checkout and set the
-   `[project]` version in `pyproject.toml` to the new version (without a `v`
-   prefix). Update the lock file and check the changes:
+```bash
+git fetch origin main --tags
+read -r -p 'New release version: ' version
+git tag "$version" origin/main
+git push origin "refs/tags/$version"
+gh release create "$version" --verify-tag --title "$version" --generate-notes
+```
 
-   ```bash
-   git switch main
-   git pull --ff-only origin main
-   # Edit pyproject.toml: version = "0.1.1"
-   uv lock
-   make check
-   make test
-   ```
-
-2. Commit the version and lock file, then push the commit and its matching
-   tag to GitHub:
-
-   ```bash
-   git add pyproject.toml uv.lock
-   git commit -m "Release 0.1.1"
-   git push origin main
-   git tag 0.1.1
-   git push origin 0.1.1
-   ```
-
-3. Publish the GitHub release for that tag (pushing a tag alone does **not**
-   trigger the PyPI upload):
-
-   ```bash
-   gh release create 0.1.1 --verify-tag --title 0.1.1 --generate-notes
-   ```
-
-   Alternatively, select the existing tag at
-   [New release](https://github.com/mapp-metabolomics-unit/met-annot-unifier/releases/new)
-   and click **Publish release**. Check the
-   [release workflow](https://github.com/mapp-metabolomics-unit/met-annot-unifier/actions/workflows/on-release-main.yml)
-   succeeds, then check that `0.1.1` appears on
-   [PyPI](https://pypi.org/project/met-annot-unifier/). Do not run `make publish`
-   as well: the workflow handles the PyPI upload.
+Publishing the GitHub release starts the [release workflow](https://github.com/mapp-metabolomics-unit/met-annot-unifier/actions/workflows/on-release-main.yml). It runs CI on the tagged commit before publishing the distributions to [PyPI](https://pypi.org/project/met-annot-unifier/) with the repository's `PYPI_TOKEN` secret. A branch merge or tag push alone does not publish a package.

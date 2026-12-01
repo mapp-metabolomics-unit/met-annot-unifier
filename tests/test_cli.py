@@ -1,10 +1,14 @@
+import os
+import subprocess
+import sys
+
 import pytest
 from click.testing import CliRunner
 
 from met_annot_unifier.cli import cli  # Replace with your actual import
 
 
-def test_cli_align_vertically():
+def test_cli_align_vertically(tmp_path):
     runner = CliRunner()
 
     # Test with valid arguments
@@ -19,7 +23,7 @@ def test_cli_align_vertically():
             "--isdb-file",
             "tests/data/isdb_output_example_sub.tsv",
             "--output",
-            "tests/data/output_sub.tsv",
+            str(tmp_path / "aligned.tsv"),
         ],
     )
     print(result.output)
@@ -41,7 +45,7 @@ def test_cli_align_vertically():
             "--isdb-file",
             "tests/data/isdb_output_example_sub.tsv",
             "--output",
-            "tests/data/output_sub.tsv",
+            str(tmp_path / "aligned.tsv"),
         ],
     )
 
@@ -53,7 +57,7 @@ def test_cli_align_vertically():
     # Additional tests for other command line arguments or error cases
 
 
-def test_cli_align_horizontally():
+def test_cli_align_horizontally(tmp_path):
     runner = CliRunner()
 
     # Test with valid arguments
@@ -68,7 +72,7 @@ def test_cli_align_horizontally():
             "--isdb-file",
             "tests/data/isdb_output_example_sub.tsv",
             "--output",
-            "tests/data/output_sub.tsv",
+            str(tmp_path / "aligned.tsv"),
         ],
     )
     print(result.output)
@@ -90,7 +94,7 @@ def test_cli_align_horizontally():
             "--isdb-file",
             "tests/data/isdb_output_example_sub.tsv",
             "--output",
-            "tests/data/output_sub.tsv",
+            str(tmp_path / "aligned.tsv"),
         ],
     )
 
@@ -100,6 +104,37 @@ def test_cli_align_horizontally():
     # assert 'Error message for invalid file' in result_invalid.output
 
     # Additional tests for other command line arguments or error cases
+
+
+@pytest.mark.parametrize("command", ["align-vertically", "align-horizontally"])
+def test_alignment_reports_intermediate_progress_only_on_stderr(command, tmp_path):
+    terminal = pytest.importorskip("pty")
+    reader, writer = terminal.openpty()
+    with os.fdopen(reader, "rb", buffering=0) as display, os.fdopen(writer, "wb") as screen:
+        os.set_blocking(display.fileno(), False)
+        result = subprocess.run(  # noqa: S603
+            [
+                sys.executable,
+                "-m",
+                "met_annot_unifier.cli",
+                command,
+                "--gnps-file",
+                "tests/data/gnps_output_example_sub.tsv",
+                "--output",
+                str(tmp_path / "aligned.tsv"),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=screen,
+            timeout=20,
+            check=True,
+        )
+        progress = display.read() or b""
+
+    assert b"Unifying" in progress
+    assert b"100%" in progress
+    assert any(0 < int(field.rstrip(b"%")) < 100 for field in progress.split() if field.endswith(b"%"))
+    assert b"Unifying" not in result.stdout
+    assert (tmp_path / "aligned.tsv").read_text().startswith("feature_id\t")
 
 
 # Run the tests
