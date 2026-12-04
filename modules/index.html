@@ -1501,8 +1501,6 @@ pd.DataFrame: A DataFrame with aligned and merged data from the provided sources
     <span class="n">merged_data</span> <span class="o">=</span> <span class="n">process_npc_superclass_sources</span><span class="p">(</span><span class="n">merged_data</span><span class="p">)</span>
     <span class="n">merged_data</span> <span class="o">=</span> <span class="n">process_npc_class_sources</span><span class="p">(</span><span class="n">merged_data</span><span class="p">)</span>
 
-    <span class="n">merged_data</span><span class="p">[</span><span class="s2">&quot;sources_number_IK2D&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged_data</span><span class="p">[</span><span class="s2">&quot;sources_IK2D&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">count_sources</span><span class="p">)</span>
-
     <span class="c1"># Load GNPS MN data if provided</span>
 
     <span class="k">if</span> <span class="n">gnps_mn_file</span><span class="p">:</span>
@@ -1512,6 +1510,8 @@ pd.DataFrame: A DataFrame with aligned and merged data from the provided sources
         <span class="n">gnps_mn_data</span> <span class="o">=</span> <span class="n">standardize_column_names</span><span class="p">(</span><span class="n">gnps_mn_data</span><span class="p">,</span> <span class="s2">&quot;gnps_mn_feature_id&quot;</span><span class="p">,</span> <span class="s2">&quot;feature_id&quot;</span><span class="p">)</span>
         <span class="n">merged_data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">merged_data</span><span class="p">,</span> <span class="n">gnps_mn_data</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">&quot;feature_id&quot;</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">&quot;outer&quot;</span><span class="p">)</span>
         <span class="n">_source_processed</span><span class="p">()</span>
+
+    <span class="n">merged_data</span><span class="p">[</span><span class="s2">&quot;sources_number_IK2D&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged_data</span><span class="p">[</span><span class="s2">&quot;sources_IK2D&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">count_sources</span><span class="p">)</span>
 
     <span class="c1"># Select columns</span>
 
