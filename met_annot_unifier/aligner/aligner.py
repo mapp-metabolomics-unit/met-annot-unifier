@@ -217,8 +217,6 @@ def align_data_horizontally(
     merged_data = process_npc_superclass_sources(merged_data)
     merged_data = process_npc_class_sources(merged_data)
 
-    merged_data["sources_number_IK2D"] = merged_data["sources_IK2D"].apply(count_sources)
-
     # Load GNPS MN data if provided
 
     if gnps_mn_file:
@@ -228,6 +226,8 @@ def align_data_horizontally(
         gnps_mn_data = standardize_column_names(gnps_mn_data, "gnps_mn_feature_id", "feature_id")
         merged_data = pd.merge(merged_data, gnps_mn_data, on="feature_id", how="outer")
         _source_processed()
+
+    merged_data["sources_number_IK2D"] = merged_data["sources_IK2D"].fillna("").apply(count_sources)
 
     # Select columns
 
