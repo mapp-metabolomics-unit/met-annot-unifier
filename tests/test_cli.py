@@ -107,6 +107,22 @@ def test_cli_align_horizontally(tmp_path):
     # Additional tests for other command line arguments or error cases
 
 
+def test_horizontal_output_counts_network_only_feature(tmp_path):
+    isdb = tmp_path / "isdb.tsv"
+    network = tmp_path / "nodes.tsv"
+    output = tmp_path / "aligned.tsv"
+    isdb.write_text("feature_id\tshort_inchikey\n1\tRSXQUXVNTVPOEE\n")
+    network.write_text("cluster index\n1\n2\n")
+
+    result = CliRunner().invoke(
+        cli, ["align-horizontally", "--isdb-file", str(isdb), "--gnps-mn-file", str(network), "--output", str(output)]
+    )
+    assert result.exit_code == 0, result.exception
+    rows = pd.read_csv(output, sep="\t", keep_default_na=False).set_index("feature_id")
+    assert rows["sources_IK2D"].to_dict() == {1: "isdb", 2: ""}
+    assert rows["sources_number_IK2D"].to_dict() == {1: 1, 2: 0}
+
+
 def test_horizontal_output_joins_canopus_and_network_annotations(tmp_path):
     canopus = tmp_path / "canopus.tsv"
     canopus.write_text("mappingFeatureId\tNPC#class\nsample_58\tTryptamines\n")
