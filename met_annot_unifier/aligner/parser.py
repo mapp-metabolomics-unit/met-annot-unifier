@@ -1,3 +1,4 @@
+import csv
 from typing import Any, Optional
 
 import pandas as pd
@@ -5,6 +6,15 @@ from rdkit import Chem
 from rdkit.Chem import inchi
 
 MISSING_STRUCTURE_VALUES = {"", "N/A", "NAN", "NONE"}
+
+
+def _read_sirius_table(file_path: str) -> pd.DataFrame:
+    """Reads a tab-separated table written by SIRIUS.
+
+    SIRIUS does not quote fields, so a double quote is part of the value, as in the compound name `"Cusculine`.
+    It writes an empty field as `""`, which is read as missing.
+    """
+    return pd.read_csv(file_path, sep="\t", quoting=csv.QUOTE_NONE, na_values=['""'])
 
 
 def _planar_inchikey_from_smiles(smiles: Any) -> Optional[str]:
@@ -52,17 +62,11 @@ def parse_isdb(file_path: str) -> pd.DataFrame:
 
 
 def parse_sirius(file_path: str) -> pd.DataFrame:
-    # Read the Sirius output file
-    data = pd.read_csv(file_path, sep="\t")
-    # Extract necessary columns and any other processing
-    return data
+    return _read_sirius_table(file_path)
 
 
 def parse_canopus(file_path: str) -> pd.DataFrame:
-    # Read the Canopus output file
-    data = pd.read_csv(file_path, sep="\t")
-    # Extract necessary columns and any other processing
-    return data
+    return _read_sirius_table(file_path)
 
 
 def standardize_column_names(df: pd.DataFrame, original_column_name: str, final_column_name: str) -> pd.DataFrame:
@@ -244,7 +248,7 @@ def process_sirius_data(sirius_file: str) -> pd.DataFrame:
     """
 
     # Read and process Sirius data
-    sirius_data = pd.read_csv(sirius_file, sep="\t")
+    sirius_data = parse_sirius(sirius_file)
     sirius_data = add_source_column(sirius_data, "sirius")
     sirius_data = standardize_column_names(sirius_data, "InChIkey2D", "IK2D")
     sirius_data = standardize_column_names(sirius_data, "mappingFeatureId", "feature_id")
@@ -276,7 +280,7 @@ def process_canopus_data(canopus_file: str) -> pd.DataFrame:
     """
 
     # Read and process Canopus data
-    canopus_data = pd.read_csv(canopus_file, sep="\t")
+    canopus_data = parse_canopus(canopus_file)
     canopus_data = add_source_column(canopus_data, "canopus")
     canopus_data = standardize_column_names(canopus_data, "id", "feature_id")
     canopus_data = prefix_columns(canopus_data, "canopus_", exclude_columns=[])

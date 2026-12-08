@@ -7,6 +7,8 @@ import pandas as pd
 from met_annot_unifier.aligner.parser import (
     add_missing_gnps_planar_inchikey,
     extract_feature_id,
+    parse_canopus,
+    parse_sirius,
     prefix_columns,
     process_gnps_data,
     process_isdb_data,
@@ -143,7 +145,7 @@ def align_data_horizontally(
     data_frames = []
 
     if canopus_file:
-        canopus_data = pd.read_csv(canopus_file, sep="\t")
+        canopus_data = parse_canopus(canopus_file)
         canopus_data = standardize_column_names(canopus_data, "mappingFeatureId", "feature_id")
         canopus_data = prefix_columns(canopus_data, "canopus_", exclude_columns=[])
         # the CANOPUS NPC classifier columns names are standardized
@@ -192,7 +194,7 @@ def align_data_horizontally(
 
     if sirius_file:
         # Read and process Sirius data
-        sirius_data = pd.read_csv(sirius_file, sep="\t")
+        sirius_data = parse_sirius(sirius_file)
         sirius_data = standardize_column_names(sirius_data, "InChIkey2D", "IK2D")
         sirius_data = standardize_column_names(sirius_data, "mappingFeatureId", "feature_id")
         sirius_data = standardize_column_names(sirius_data, "smiles", "SMILES")

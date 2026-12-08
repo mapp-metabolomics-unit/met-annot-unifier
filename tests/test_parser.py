@@ -4,6 +4,7 @@ import pytest
 
 from met_annot_unifier.aligner.parser import (
     extract_feature_id,
+    parse_canopus,
     parse_gnps,
     parse_isdb,
     parse_sirius,
@@ -97,3 +98,20 @@ def test_non_string_input():
     df = pd.DataFrame({"FeatureID": [None, 123]})
     result = extract_feature_id(df, "FeatureID")
     assert np.isnan(result["FeatureID"][0]) and result["FeatureID"][1] == 123  # Adjusted expectation
+
+
+@pytest.mark.parametrize("parse", [parse_sirius, parse_canopus])
+def test_sirius_tables_keep_double_quotes_and_read_empty_quotes_as_missing(parse, tmp_path):
+    table = tmp_path / "table.tsv"
+    table.write_text(
+        "id\tname\tpubchemids\n"
+        '1\t"Cusculine\t""\n'
+        "2\tLuteolin\t5280445\n"
+        '3\tJuruenolic Acid"\t""\n'
+        '4\t5-"oxo" acid\t5280343\n'
+    )
+
+    data = parse(str(table))
+
+    assert data["name"].tolist() == ['"Cusculine', "Luteolin", 'Juruenolic Acid"', '5-"oxo" acid']
+    assert data["pubchemids"].isna().tolist() == [True, False, True, False]
