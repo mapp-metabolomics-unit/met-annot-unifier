@@ -2,8 +2,25 @@ import os
 import tempfile
 
 import pandas as pd
+import pytest
 
 from met_annot_unifier.aligner.aligner import align_data_horizontally, align_data_vertically
+
+NAMES_WITH_DOUBLE_QUOTES = ['"Cusculine', "Luteolin", 'Juruenolic Acid"', '5-"oxo" acid', "Quercetin"]
+
+
+@pytest.mark.parametrize("align", [align_data_vertically, align_data_horizontally])
+def test_alignment_keeps_every_sirius_row_with_double_quotes_in_names(align, tmp_path):
+    sirius_file = tmp_path / "structure_identifications.tsv"
+    rows = [
+        f"{feature}_mapp_batch_00299_gf_sirius_{feature}\tIK{feature}\tC{feature}\t{name}"
+        for feature, name in enumerate(NAMES_WITH_DOUBLE_QUOTES, start=1)
+    ]
+    sirius_file.write_text("\n".join(["mappingFeatureId\tInChIkey2D\tsmiles\tname", *rows]) + "\n")
+
+    merged_data = align(sirius_file=str(sirius_file)).set_index("feature_id")
+
+    assert merged_data["sirius_name"].to_dict() == dict(enumerate(NAMES_WITH_DOUBLE_QUOTES, start=1))
 
 
 def test_align_data_vertically():
